@@ -41,6 +41,7 @@ const done = (s) =>
   Object.keys(state.scores).filter((id) => Math.floor(id / 10) === s).length;
 const track = (p) => `<div class="track"><div style="width:${p}%"></div></div>`;
 function render(content) {
+  window.speechSynthesis?.cancel();
   halt();
   header.innerHTML = `<div class="wrap"><div class="brand"><img src="logo.svg" alt="">Think<span>Trail</span></div><nav>${["Home", "My progress", "Rewards", "Leaderboard"].map((t, i) => `<button class="${page === (i === 3 ? 4 : i) ? "on" : ""}" onclick="go(${i === 3 ? 4 : i})">${icon(i === 3 ? 5 : i)}${t}</button>`).join("")}</nav><div class="row"><span class="star">⭐ ${stars()}</span><button class="avatar" aria-label="Edit profile" onclick="go(3)">🦊</button></div></div>`;
   main.innerHTML = content;
@@ -53,14 +54,14 @@ const ids = Array.from(
 function go(p) {
   page = p;
   if (!p) {
-    const pending = Object.keys(state.runs)[0],
+    const pending = Object.keys(state.runs).find((id) => Number(id) < 60),
       next =
         pending ??
         ids.find((id) => !(id in state.scores)) ??
         ids.find((id) => state.scores[id] < 5) ??
         0;
     render(`<div class="hero"><div class="tag">${icon(5)} QUICK PRACTICE</div><h1>Hi, ${state.name.replace(/[^A-Za-z ]/g, "")}! 👋</h1><p>Ready for 5 fun brain teasers?</p><button class="primary" onclick="play(${next})">${pending ? "Continue" : "Start"} practice ${icon(3)}</button></div>
- <section class="row"><h2>My Thinksheets</h2><select aria-label="Filter skills" onchange="filter=this.value;go(0)">${["All skills", "In progress", "New", "Completed"].map((t) => `<option ${filter === t ? "selected" : ""}>${t}</option>`).join("")}</select></section><div class="grid">${
+ ${englishDoor()}<section class="row"><h2>My Thinksheets</h2><select aria-label="Filter skills" onchange="filter=this.value;go(0)">${["All skills", "In progress", "New", "Completed"].map((t) => `<option ${filter === t ? "selected" : ""}>${t}</option>`).join("")}</select></section><div class="grid">${
    subjects
      .map(([title, emoji, c, bg], s) => {
        const count = done(s),
@@ -86,7 +87,7 @@ function go(p) {
   }
   if (p === 1)
     render(
-      `<div class="panel"><h1>My progress</h1><p>${scores().length} of 60 sheets complete · ${stars()} of 300 stars</p>${subjects.map(([t, e], s) => `<button class="row" style="width:100%" onclick="list(${s})">${e} ${t} <span>${done(s)}/10 ›</span></button>${track(done(s) * 10)}`).join("")}</div>`,
+      `<div class="panel"><h1>My progress</h1><p>${scores().length} of 120 rounds complete · ${stars()} of 575 stars</p>${englishDoor()}${subjects.map(([t, e], s) => `<button class="row" style="width:100%" onclick="list(${s})">${e} ${t} <span>${done(s)}/10 ›</span></button>${track(done(s) * 10)}`).join("")}</div>`,
     );
   if (p === 2)
     render(
@@ -141,7 +142,7 @@ function board() {
     }))
     .sort((a, b) => b.total - a.total);
   render(
-    `<div class="panel"><div class="big">🏆</div><h1>Leaderboard</h1><p>Players in this browser · Best stars per sheet count. Equal scores share a rank.</p>${ranks.map(({ name, i, total, count }) => `<div class="row rank ${i === family.active ? "on" : ""}"><strong>#${1 + ranks.findIndex((r) => r.total === total)} ${name}</strong><small>${count} sheets</small><b>⭐ ${total}</b>${i === family.active ? '<button onclick="go(3)">You ✎</button>' : `<button onclick="switchTo(${i})">Play as</button>`}</div>`).join("")}<form onsubmit="event.preventDefault();profile(this.nickname.value,true)"><h3>Add a player</h3><input name="nickname" placeholder="Nickname" required maxlength="12" aria-label="New nickname"><button class="primary">Add and play</button></form></div>`,
+    `<div class="panel"><div class="big">🏆</div><h1>Leaderboard</h1><p>Players in this browser · Best stars per sheet count. Equal scores share a rank.</p>${ranks.map(({ name, i, total, count }) => `<div class="row rank ${i === family.active ? "on" : ""}"><strong>#${1 + ranks.findIndex((r) => r.total === total)} ${name}</strong><small>${count} rounds</small><b>⭐ ${total}</b>${i === family.active ? '<button onclick="go(3)">You ✎</button>' : `<button onclick="switchTo(${i})">Play as</button>`}</div>`).join("")}<form onsubmit="event.preventDefault();profile(this.nickname.value,true)"><h3>Add a player</h3><input name="nickname" placeholder="Nickname" required maxlength="12" aria-label="New nickname"><button class="primary">Add and play</button></form></div>`,
   );
 }
 function time(ms) {

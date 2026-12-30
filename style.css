@@ -579,3 +579,143 @@ summary {
     font-size: clamp(14px, 4vw, 21px);
   }
 }
+.island,
+.island:hover {
+  display: flex;
+  align-items: center;
+  gap: 22px;
+  padding: 26px 34px;
+  background:
+    radial-gradient(ellipse at 85% 130%, #42bdab 0 29%, transparent 29.5%),
+    radial-gradient(ellipse at 118% 127%, #fcd878 0 41%, transparent 41.5%),
+    #dfeaff;
+  color: #233e70;
+  border-radius: 25px;
+  text-align: left;
+}
+.door {
+  justify-content: flex-start;
+  width: 100%;
+  margin-top: 22px;
+  padding: 14px 28px;
+  font: 23px Man;
+}
+.door small {
+  display: block;
+  color: #364f7d;
+  margin-top: 3px;
+}
+.door b {
+  margin-left: auto;
+  font: 16px DM;
+  background: white;
+  padding: 12px 18px;
+  border-radius: 20px;
+}
+.parrot {
+  display: inline-block;
+  font-size: 58px;
+  filter: drop-shadow(0 5px 0 #20376118);
+}
+.sticker {
+  font-size: 60px;
+  margin: 8px auto;
+}
+.reading,
+#copy {
+  font-size: 21px;
+  padding: 16px;
+  line-height: 1.6;
+  background: #eef6ff;
+  border-radius: 18px;
+  margin-bottom: 14px;
+}
+mark {
+  background: #abefd4;
+  color: #154d42;
+}
+.hunt {
+  display: grid;
+  grid-template-columns: repeat(var(--size), 1fr);
+  gap: 4px;
+  max-width: 350px;
+  margin: 10px auto;
+}
+.hunt button {
+  padding: 0;
+  aspect-ratio: 1;
+  background: #eaf2ff;
+  font-size: 20px;
+  border-radius: 10px;
+  text-transform: uppercase;
+}
+.hunt .selected,
+.hunt button:hover {
+  background: #ffdb77;
+  color: #513609;
+}
+.race {
+  position: relative;
+  text-align: right;
+  font-size: 30px;
+  border-bottom: 3px dashed #abd5bf;
+  margin: 0 auto 20px;
+  max-width: 400px;
+}
+#runner {
+  position: absolute;
+  left: 0;
+  transform: scaleX(-1);
+  transition: left 0.24s;
+}
+details {
+  overflow-wrap: anywhere;
+}
+@keyframes bob {
+  50% {
+    transform: translateY(-6px) rotate(6deg);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .parrot {
+    animation: bob 2.4s ease-in-out infinite;
+  }
+  .sticker,
+  .card:hover .icon {
+    animation: pop 0.55s;
+  }
+  .hunt button {
+    transition: transform 0.2s;
+  }
+  .hunt .selected {
+    transform: scale(0.93);
+  }
+  .feedback h3 {
+    animation: pop 0.4s;
+  }
+}
+@media (max-width: 600px) {
+  .island {
+    gap: 9px;
+    padding: 16px 10px;
+  }
+  .door {
+    font-size: 17px;
+  }
+  .door small {
+    font-size: 12px;
+  }
+  .door b {
+    font-size: 12px;
+    padding: 9px;
+  }
+  .parrot {
+    font-size: 36px;
+  }
+  .sticker {
+    font-size: 44px;
+  }
+  .hunt button {
+    font-size: 16px;
+  }
+}

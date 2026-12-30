@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import vm from "node:vm";
 import assert from "node:assert/strict";
-const source = ["questions.js", "app.js"]
+const source = ["questions.js", "english.js", "app.js"]
   .map((f) => readFileSync(f, "utf8"))
   .join("\n");
 const localStorage = {};
@@ -66,3 +66,38 @@ assert.match(vm.runInNewContext("main.innerHTML", app), /#1 Explorer/);
 app.switchTo(0);
 assert.equal(app.stars(), 300);
 console.log("Profiles, rankings, clock pause and saved mistakes passed");
+app.island();
+for (let g = 0; g < 12; g++) {
+  app.game(g);
+  for (let r = 0; r < 5; r++) {
+    const id = 60 + g * 5 + r;
+    app.roundEN(id);
+    for (let i = 0; i < 5; i++) {
+      const q = app.englishQuestion(g, r, i);
+      assert.ok(q.answer);
+      if (q.options) {
+        assert.ok(q.options.includes(q.answer));
+        assert.equal(new Set(q.options).size, q.options.length);
+      }
+      if (q.path)
+        assert.equal(q.path.map((j) => q.letters[j]).join(""), q.answer);
+      app.submitEN(q.answer);
+      if (i === 1) {
+        app = load();
+        app.roundEN(id);
+      }
+      app.nextEN();
+    }
+  }
+}
+assert.equal(app.stars(), 575);
+app.roundEN(65);
+for (let i = 0; i < 5; i++) {
+  app.submitEN("<test>");
+  app.nextEN();
+}
+assert.match(vm.runInNewContext("main.innerHTML", app), /&lt;test&gt;/);
+assert.equal(app.stars(), 575);
+console.log(
+  "English Island passed 60 rounds, resume, answers, word grids and review",
+);
