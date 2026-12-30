@@ -2,10 +2,10 @@
   "name": "vedalogiqids",
   "version": "1.0.0",
   "description": "",
-  "main": "index.js",
+  "main": "server.mjs",
   "scripts": {
     "test": "node test.mjs",
-    "start": "python3 -m http.server 5173 --bind 127.0.0.1",
+    "start": "node server.mjs",
     "build": "node bundle.mjs"
   },
   "keywords": [],
