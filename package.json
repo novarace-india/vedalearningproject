@@ -1,0 +1,14 @@
+{
+  "name": "vedalogiqids",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.js",
+  "scripts": {
+    "test": "node test.mjs",
+    "start": "python3 -m http.server 5173 --bind 127.0.0.1",
+    "build": "node bundle.mjs"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC"
+}
