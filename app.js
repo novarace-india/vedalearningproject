@@ -46,6 +46,18 @@ function render(content) {
   header.innerHTML = `<div class="wrap"><div class="brand"><img src="logo.svg" alt="">Think<span>Trail</span></div><nav>${["Home", "My progress", "Rewards", "Leaderboard"].map((t, i) => `<button class="${page === (i === 3 ? 4 : i) ? "on" : ""}" onclick="go(${i === 3 ? 4 : i})">${icon(i === 3 ? 5 : i)}${t}</button>`).join("")}</nav><div class="row"><span class="star">⭐ ${stars()}</span><button class="avatar" aria-label="Edit profile" onclick="go(3)">🦊</button></div></div>`;
   main.innerHTML = content;
   window.scrollTo(0, 0);
+  // Focus synchronously so touch keyboards can open in the initiating gesture.
+  const target =
+    main.querySelector('.quiz input[name="entry"]') ??
+    main.querySelector(".quiz .feedback + button") ??
+    main.querySelector(".quiz button:not(:disabled)") ??
+    main.querySelector(
+      ".actions button, .hero button, .grid button, .panel button, .panel input",
+    );
+  if (target) {
+    target.focus({ preventScroll: true });
+    if (target.closest(".quiz")) target.scrollIntoView({ block: "nearest" });
+  }
 }
 const ids = Array.from(
   { length: 60 },
@@ -201,10 +213,6 @@ function play(id) {
     `<button onclick="list(${s})">← ${subjects[s][0]}</button><div class="panel quiz"><div class="row"><strong>Sheet ${(id % 10) + 1} · ${r.i + 1}/5</strong><span class="clock">⏱ <span id="timer">${time(r.ms)}</span> ${answered ? "· paused" : ""}</span></div>${track((r.i + Number(answered)) * 20)}<h2>${q.prompt}</h2>${q.art || ""}<div class="answers">${q.options.map((o, j) => `<button ${answered ? "disabled" : ""} class="${answered ? (o === q.answer ? "yes" : j === r.pick ? "no" : "") : ""}" onclick="pick(${id},${j})">${o}</button>`).join("")}</div>${answered ? `<div class="feedback" role="status"><h3>${correct ? "⭐ Great work!" : "Good try! The answer is " + q.answer}</h3>${q.hint}</div><button class="primary" onclick="advance(${id})">${r.i === 4 ? "See results" : "Next question"} →</button>` : ""}</div>`,
   );
   if (!answered) startClock(r);
-  else
-    document
-      .querySelector(".quiz .primary")
-      .scrollIntoView({ block: "nearest" });
 }
 function pick(id, j) {
   const r = state.runs[id];
@@ -252,3 +260,29 @@ function review(id) {
   );
 }
 go(0);
+
+// Keep native Enter and Space activation. Only move between playable cells.
+main.addEventListener("keydown", (event) => {
+  if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+  const grid = event.target.closest(".quiz .hunt, .quiz .answers");
+  if (!grid) return;
+  const columns = grid.classList.contains("hunt")
+    ? Number(grid.style.getPropertyValue("--size"))
+    : 2;
+  const delta = {
+    ArrowRight: 1,
+    ArrowLeft: -1,
+    ArrowDown: columns,
+    ArrowUp: -columns,
+  }[event.key];
+  if (!delta) return;
+  event.preventDefault();
+  const buttons = Array.from(grid.querySelectorAll("button:enabled"));
+  const index = buttons.indexOf(event.target);
+  if (
+    Math.abs(delta) === 1 &&
+    Math.floor(index / columns) !== Math.floor((index + delta) / columns)
+  )
+    return;
+  buttons[index + delta]?.focus();
+});

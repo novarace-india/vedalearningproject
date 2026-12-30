@@ -719,3 +719,10 @@ details {
     font-size: 16px;
   }
 }
+main :is(button, input):focus-visible {
+  outline: 3px solid #294bc3;
+  outline-offset: 3px;
+}
+.quiz :is(button, input) {
+  scroll-margin-block: 16px;
+}

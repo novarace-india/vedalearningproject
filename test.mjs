@@ -11,7 +11,29 @@ function load() {
     setInterval() {},
     document: {
       addEventListener() {},
-      querySelector: () => ({ scrollIntoView() {} }),
+      querySelector: () => ({
+        addEventListener() {},
+        querySelector(selector) {
+          const html = this.innerHTML;
+          if (selector.includes(".quiz") && !html.includes("panel quiz"))
+            return null;
+          if (selector.includes("entry") && !html.includes('name="entry"'))
+            return null;
+          if (
+            selector.includes("feedback") &&
+            !html.includes('class="feedback"')
+          )
+            return null;
+          return {
+            focus() {
+              context.focused = selector;
+            },
+            closest() {
+              return null;
+            },
+          };
+        },
+      }),
     },
     window: { addEventListener() {}, scrollTo() {} },
   };
@@ -26,6 +48,7 @@ for (let id = 0; id < 60; id++) {
     const q = app.question(Math.floor(id / 10), id % 10, i);
     assert.equal(new Set(q.options).size, 4);
     assert.ok(q.options.includes(q.answer));
+    assert.match(app.focused, /button:not/);
     app.pick(id, q.options.indexOf(q.answer));
     if (i === 2) {
       app = load();
@@ -81,7 +104,12 @@ for (let g = 0; g < 12; g++) {
       }
       if (q.path)
         assert.equal(q.path.map((j) => q.letters[j]).join(""), q.answer);
+      assert.match(
+        app.focused,
+        q.options || q.letters || q.talk ? /button:not/ : /entry/,
+      );
       app.submitEN(q.answer);
+      assert.match(app.focused, /feedback/);
       if (i === 1) {
         app = load();
         app.roundEN(id);

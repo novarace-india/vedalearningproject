@@ -418,6 +418,9 @@ const rightEN = (q, v) =>
 let currentEN, firstCell;
 function speakEN() {
   const line = currentEN.q.audio;
+  main
+    .querySelector(".quiz input, .quiz .answers button, .quiz .primary")
+    ?.focus();
   const show = () => {
     const el = document.querySelector("#transcript");
     if (el) el.open = true;
