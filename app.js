@@ -38,7 +38,7 @@ const icon = (i) =>
 const scores = () => Object.values(state.scores),
   stars = () => scores().reduce((a, b) => a + b, 0);
 const done = (s) =>
-  Object.keys(state.scores).filter((id) => Math.floor(id / 10) === s).length;
+  Object.keys(state.scores).filter((id) => sheetSubject(id) === s).length;
 const track = (p) => `<div class="track"><div style="width:${p}%"></div></div>`;
 function render(content) {
   window.speechSynthesis?.cancel();
@@ -59,14 +59,13 @@ function render(content) {
     if (target.closest(".quiz")) target.scrollIntoView({ block: "nearest" });
   }
 }
-const ids = Array.from(
-  { length: 60 },
-  (_, i) => (i % 6) * 10 + Math.floor(i / 6),
+const ids = Array.from({ length: 600 }, (_, i) =>
+  sheetId(i % 6, Math.floor(i / 6)),
 );
 function go(p) {
   page = p;
   if (!p) {
-    const pending = Object.keys(state.runs).find((id) => Number(id) < 60),
+    const pending = Object.keys(state.runs).find((id) => sheetSubject(id) >= 0),
       next =
         pending ??
         ids.find((id) => !(id in state.scores)) ??
@@ -77,29 +76,27 @@ function go(p) {
    subjects
      .map(([title, emoji, c, bg], s) => {
        const count = done(s),
-         active = Object.keys(state.runs).some(
-           (id) => Math.floor(id / 10) === s,
-         );
+         active = Object.keys(state.runs).some((id) => sheetSubject(id) === s);
        if (
          filter !== "All skills" &&
          filter !==
            (active
              ? "In progress"
-             : count === 10
+             : count === 100
                ? "Completed"
                : count
                  ? "In progress"
                  : "New")
        )
          return "";
-       return `<button class="card" style="--c:${c};--bg:${bg}" onclick="list(${s})"><div class="row"><span class="icon">${emoji}</span><span class="arrow">${icon(4)}</span></div><h3>${title}</h3><div class="row"><small>${count} of 10 sheets</small><small>${count * 10}%</small></div>${track(count * 10)}</button>`;
+       return `<button class="card" style="--c:${c};--bg:${bg}" onclick="list(${s})"><div class="row"><span class="icon">${emoji}</span><span class="arrow">${icon(4)}</span></div><h3>${title}</h3><div class="row"><small>${count} of 100 sheets</small><small>${count}%</small></div>${track(count)}</button>`;
      })
      .join("") || "<p>No skills here yet. Choose All skills to browse.</p>"
  }</div>`);
   }
   if (p === 1)
     render(
-      `<div class="panel"><h1>My progress</h1><p>${scores().length} of 1,260 rounds complete · ${stars()} of 5,800 stars</p>${englishDoor()}${subjects.map(([t, e], s) => `<button class="row" style="width:100%" onclick="list(${s})">${e} ${t} <span>${done(s)}/10 ›</span></button>${track(done(s) * 10)}`).join("")}</div>`,
+      `<div class="panel"><h1>My progress</h1><p>${scores().length} of 1,800 rounds complete · ${stars()} of 8,500 stars</p>${englishDoor()}${subjects.map(([t, e], s) => `<button class="row" style="width:100%" onclick="list(${s})">${e} ${t} <span>${done(s)}/100 ›</span></button>${track(done(s))}`).join("")}</div>`,
     );
   if (p === 2)
     render(
@@ -111,17 +108,33 @@ function go(p) {
       `<form class="panel" onsubmit="event.preventDefault();profile(this.nickname.value,false)"><h2>🦊 My nickname</h2><input aria-label="Nickname" name="nickname" maxlength="12" pattern="[A-Za-z ]+" title="Use letters and spaces" value="${state.name.replace(/[^A-Za-z ]/g, "")}"><p>Your progress is saved in this browser.</p><button class="primary">Save</button></form><button class="primary center" onclick="go(4)">Switch or add a player</button>`,
     );
 }
-function list(s) {
+function list(s, block) {
   page = 0;
-  render(
-    `<button onclick="go(0)">← All skills</button><div class="panel"><h2>${subjects[s][1]} ${subjects[s][0]}</h2>${Array.from(
-      { length: 10 },
-      (_, n) => {
-        const id = s * 10 + n;
-        return `<div class="row"><button class="row" style="flex:1" onclick="play(${id})">Sheet ${n + 1}<small>${state.runs[id] ? "Continue" : id in state.scores ? state.scores[id] + "/5 ⭐ · Try again" : "Start"} ›</small></button>${state.reports[id] ? `<button class="on" onclick="review(${id})">Review</button>` : ""}</div>`;
-      },
-    ).join("")}</div>`,
-  );
+  const sheets = range(100);
+  const next =
+    sheets.find((n) => state.runs[sheetId(s, n)]) ??
+    sheets.find((n) => !(sheetId(s, n) in state.scores));
+  block ??= Math.floor((next ?? 99) / 10);
+  const start = block * 10;
+  render(`<button onclick="go(0)">← All skills</button><div class="panel"><h2>${subjects[s][1]} ${subjects[s][0]}</h2>
+ <p>${done(s)} / 100 sheets complete</p>${track(done(s))}
+ ${next === undefined ? "<h3>🏆 All 100 sheets complete!</h3>" : `<button class="primary" onclick="play(${sheetId(s, next)})">${state.runs[sheetId(s, next)] ? "Resume" : next ? "Continue" : "Start"} · Sheet ${next + 1} →</button>`}
+ <div class="row"><strong>Choose a sheet</strong><select aria-label="Sheet group" onchange="list(${s},Number(this.value))">${range(
+   10,
+ )
+   .map(
+     (j) =>
+       `<option value="${j}" ${block === j ? "selected" : ""}>${10 * j + 1} – ${10 * j + 10}</option>`,
+   )
+   .join("")}</select></div>
+ <h3 class="stage">Level ${block + 1} · Sheets ${start + 1}–${start + 10}</h3>
+ ${sheets
+   .slice(start, start + 10)
+   .map((n) => {
+     const id = sheetId(s, n);
+     return `<div class="row"><button class="row ${next === n ? "on" : ""}" style="flex:1" onclick="play(${id})">Sheet ${n + 1}<small>${state.runs[id] ? "Continue" : id in state.scores ? state.scores[id] + "/5 ⭐" : "Start →"}</small></button>${state.reports[id] ? `<button class="on" onclick="review(${id})">Review</button>` : ""}</div>`;
+   })
+   .join("")}</div>`);
 }
 function profile(name, add) {
   name = name.trim();
@@ -199,10 +212,10 @@ document.addEventListener("visibilitychange", () => {
     startClock(activeRun);
 });
 function getQ(id, r, i) {
-  return (r.legacy ? classic : question)(Math.floor(id / 10), id % 10, i);
+  return (r.legacy ? classic : question)(sheetSubject(id), sheetNumber(id), i);
 }
 function play(id) {
-  const s = Math.floor(id / 10),
+  const s = sheetSubject(id),
     r = (state.runs[id] ??= { i: 0, score: 0, answers: [], ms: 0 });
   activeRun = r;
   save();
@@ -210,7 +223,7 @@ function play(id) {
     answered = r.pick !== undefined,
     correct = q.options[r.pick] === q.answer;
   render(
-    `<button onclick="list(${s})">← ${subjects[s][0]}</button><div class="panel quiz"><div class="row"><strong>Sheet ${(id % 10) + 1} · ${r.i + 1}/5</strong><span class="clock">⏱ <span id="timer">${time(r.ms)}</span> ${answered ? "· paused" : ""}</span></div>${track((r.i + Number(answered)) * 20)}<h2>${q.prompt}</h2>${q.art || ""}<div class="answers">${q.options.map((o, j) => `<button ${answered ? "disabled" : ""} class="${answered ? (o === q.answer ? "yes" : j === r.pick ? "no" : "") : ""}" onclick="pick(${id},${j})">${o}</button>`).join("")}</div>${answered ? `<div class="feedback" role="status"><h3>${correct ? "⭐ Great work!" : "Good try! The answer is " + q.answer}</h3>${q.hint}</div><button class="primary" onclick="advance(${id})">${r.i === 4 ? "See results" : "Next question"} →</button>` : ""}</div>`,
+    `<button onclick="list(${s},${Math.floor(sheetNumber(id) / 10)})">← ${subjects[s][0]}</button><div class="panel quiz"><div class="row"><strong>Sheet ${sheetNumber(id) + 1} · ${r.i + 1}/5</strong><span class="clock">⏱ <span id="timer">${time(r.ms)}</span> ${answered ? "· paused" : ""}</span></div>${track((r.i + Number(answered)) * 20)}<h2>${q.prompt}</h2>${q.art || ""}<div class="answers">${q.options.map((o, j) => `<button ${answered ? "disabled" : ""} class="${answered ? (o === q.answer ? "yes" : j === r.pick ? "no" : "") : ""}" onclick="pick(${id},${j})">${o}</button>`).join("")}</div>${answered ? `<div class="feedback" role="status"><h3>${correct ? "⭐ Great work!" : "Good try! The answer is " + q.answer}</h3>${q.hint}</div><button class="primary" onclick="advance(${id})">${r.i === 4 ? "See results" : "Next question"} →</button>` : ""}</div>`,
   );
   if (!answered) startClock(r);
 }
@@ -237,7 +250,7 @@ function advance(id) {
 }
 function review(id) {
   const r = state.reports[id],
-    s = Math.floor(id / 10);
+    s = sheetSubject(id);
   const items = range(5)
     .map((i) => {
       const q = getQ(id, r, i),
@@ -256,7 +269,7 @@ function review(id) {
     ),
   ];
   render(
-    `<div class="panel"><div class="big cheer">🎉</div><small>${subjects[s][0]} · Sheet ${(id % 10) + 1}</small><h1>${r.score} of 5 correct</h1><p>${r.score * 20}% accuracy · ⏱ ${time(r.ms)} · Best ${state.scores[id]}/5 ⭐</p>${track(r.score * 20)}<h3>${topics.length ? "Practise next · " + topics.join(", ") : r.score === 5 ? "Perfect sheet!" : "Some earlier answers were not saved."}</h3><div class="actions"><button class="on" onclick="play(${id})">Try again</button><button class="on" onclick="list(${s})">All sheets</button><button onclick="go(4)">Leaderboard</button></div><h2>Answer review</h2>${items.map(({ i, q, choice, wrong }) => `<details class="${wrong ? "miss" : ""}" ${wrong ? "open" : ""}><summary>Q${i + 1} · ${q.topic || subjects[s][0]} · ${wrong ? "Try again" : choice === undefined ? "Unavailable" : "✓ Correct"}</summary><h3>${q.prompt}</h3>${q.art || ""}<p>Your answer <b>${choice ?? "—"}</b> · Correct answer <b>${q.answer}</b></p>${q.hint}</details>`).join("")}</div>`,
+    `<div class="panel"><div class="big cheer">🎉</div><small>${subjects[s][0]} · Sheet ${sheetNumber(id) + 1}</small><h1>${r.score} of 5 correct</h1><p>${r.score * 20}% accuracy · ⏱ ${time(r.ms)} · Best ${state.scores[id]}/5 ⭐</p>${track(r.score * 20)}<h3>${topics.length ? "Practise next · " + topics.join(", ") : r.score === 5 ? "Perfect sheet!" : "Some earlier answers were not saved."}</h3><div class="actions">${sheetNumber(id) < 99 ? `<button class="on" onclick="play(${sheetId(s, sheetNumber(id) + 1)})">Sheet ${sheetNumber(id) + 2} →</button>` : ""}<button class="on" onclick="play(${id})">Try again</button><button class="on" onclick="list(${s},${Math.floor(sheetNumber(id) / 10)})">All sheets</button><button onclick="go(4)">Leaderboard</button></div><h2>Answer review</h2>${items.map(({ i, q, choice, wrong }) => `<details class="${wrong ? "miss" : ""}" ${wrong ? "open" : ""}><summary>Q${i + 1} · ${q.topic || subjects[s][0]} · ${wrong ? "Try again" : choice === undefined ? "Unavailable" : "✓ Correct"}</summary><h3>${q.prompt}</h3>${q.art || ""}<p>Your answer <b>${choice ?? "—"}</b> · Correct answer <b>${q.answer}</b></p>${q.hint}</details>`).join("")}</div>`,
   );
 }
 go(0);

@@ -217,6 +217,7 @@ function tiles(rows) {
   );
 }
 function question(s, n, i) {
+  if (n >= 10) return challenge(s, n, i);
   const level = Math.floor(n / 4),
     a = 4 + n + i,
     b = 2 + i + (n % 3),
@@ -453,6 +454,7 @@ function question(s, n, i) {
         pos < 12 && 4,
         pos % 4 > 0 && -1,
       ].filter((d) => d && d !== -moves.at(-1) && pos + d !== start);
+      if (!options.length) options.push(-moves.at(-1));
       const d = options[(n + i * 3 + j) % options.length];
       moves.push(d);
       pos += d;
@@ -481,4 +483,599 @@ function question(s, n, i) {
     topic: s === 1 ? "Using clues" : "Opposites",
     art: "",
   };
+}
+
+// 0–59 are the original sheets. 60–1259 belong to English Island.
+const sheetId = (s, n) => (n < 10 ? 10 * s + n : 1260 + 90 * s + n - 10);
+const sheetSubject = (id) =>
+  id < 60
+    ? Math.floor(id / 10)
+    : id >= 1260
+      ? Math.floor((id - 1260) / 90)
+      : -1;
+const sheetNumber = (id) => (id < 60 ? id % 10 : 10 + ((id - 1260) % 90));
+const ordinal = [
+  "first",
+  "second",
+  "third",
+  "fourth",
+  "fifth",
+  "sixth",
+  "seventh",
+  "eighth",
+];
+const directionIcons = ["↑", "→", "↓", "←"];
+const symbols = [
+  "🔺",
+  "🟦",
+  "⭐",
+  "🟢",
+  "💜",
+  "🌙",
+  "🌸",
+  "🍎",
+  "🦋",
+  "🔔",
+  "🎈",
+  "🌵",
+  "🐳",
+  "🏀",
+  "🧩",
+  "🍄",
+  "🍋",
+  "💎",
+  "🐞",
+  "🧸",
+  "🪁",
+  "🚗",
+  "🥕",
+  "🏠",
+  "🐢",
+];
+function challenge(s, n, i) {
+  const stage = Math.floor(n / 10),
+    step = n % 10,
+    seed = n * 1093 + i * 79 + s * 547;
+  const hard = step % 5 >= 3 || step >= 5;
+  const a = stage * 10 + 3 + ((step * 7 + i * 3 + stage) % 10),
+    b = 2 + (seed % 4) + Math.floor(stage / 2),
+    d = 2 + Math.floor(n / 15);
+  const deck = shuffle(symbols, seed),
+    [x, y, z] = deck;
+  const ask = (topic, prompt, answer, hint, art = "", choices) => {
+    const pool = choices || [
+      answer,
+      answer + 1,
+      answer - 1,
+      answer + b,
+      answer + 2,
+      answer + 3,
+      answer + 4,
+    ];
+    const alternatives = shuffle(
+      [...new Set(pool)].filter(
+        (o) => o !== answer && !(typeof o === "number" && o < 0),
+      ),
+      seed + 91,
+    ).slice(0, 3);
+    return {
+      topic,
+      prompt,
+      art,
+      answer,
+      hint,
+      options: shuffle([answer, ...alternatives], seed),
+    };
+  };
+  const chart = (scores) =>
+    '<div class="chart">' +
+    scores
+      .map(
+        (v, j) =>
+          `<div>${deck[j]}<b style="width:${Math.max(14, (75 * v) / Math.max(...scores))}%">${v}</b></div>`,
+      )
+      .join("") +
+    "</div>";
+  if (s === 0) {
+    const bonus = stage >= 4 ? b : 0;
+    switch (i) {
+      case 0: {
+        const extra = stage >= 6 ? d : 0;
+        return ask(
+          "Missing numbers",
+          "Which number goes in the box?",
+          a,
+          `Undo the steps backwards. ${a + b - extra} + ${extra} − ${b} = ${a}.`,
+          tiles([
+            ["?", "+", b, ...(extra ? ["−", extra] : []), "=", a + b - extra],
+          ]),
+        );
+      }
+      case 1: {
+        const cost = b * d + bonus,
+          paid = cost + a;
+        return ask(
+          "Shopping",
+          `You buy ${d} toys at ₹${b} each${bonus ? " and a bag for ₹" + bonus : ""}. You pay ₹${paid}. How much change in rupees?`,
+          paid - cost,
+          `The toys cost ${d} × ${b} = ₹${d * b}. The total is ₹${cost}. Subtract it from ₹${paid}.`,
+          tiles([range(d).map(() => x)]),
+        );
+      }
+      case 2: {
+        const left = stage >= 3 ? 1 + step : 0,
+          total = a * d + left;
+        return ask(
+          "Sharing",
+          `You have ${total} beads. ${left ? "Put " + left + " aside. " : ""}Share the rest equally between ${d} friends. How many each?`,
+          a,
+          `${total} − ${left} = ${total - left}. Divide that by ${d} to get ${a}.`,
+          tiles([range(d).map(() => "👤")]),
+        );
+      }
+      case 3: {
+        const mins = 5 * (1 + step),
+          hour = 1 + (n % 8),
+          elapsed = 5 * (b + stage + step),
+          start = 60 * hour + mins;
+        const clock = (t) => Math.floor(t / 60) % 12 || 12;
+        const fmt = (t) => clock(t) + ":" + String(t % 60).padStart(2, "0");
+        return ask(
+          "Time",
+          `A trip begins at ${fmt(start)}. It lasts ${elapsed} minutes. When does it end?`,
+          fmt(start + elapsed),
+          `Move forward ${Math.floor(elapsed / 60)} full hours and ${elapsed % 60} minutes. Every 60 minutes starts a new hour.`,
+          tiles([["🚌", "→", "🏫"]]),
+          [0, 5, -5, 30, 60].map((t) => fmt(start + elapsed + t)),
+        );
+      }
+      case 4: {
+        const remove = hard ? b : 0,
+          halves = d * a + remove;
+        return ask(
+          "Fractions",
+          `A box holds ${halves * 2} stars. You keep half${remove ? " and give away " + remove + " of your half" : ""}. You put your stars in ${d} equal rows. How many in one row?`,
+          a,
+          `Half of ${halves * 2} is ${halves}.${remove ? " Take away " + remove + "." : ""} Divide ${halves - remove} by ${d}.`,
+        );
+      }
+    }
+  }
+  if (s === 1) {
+    const vals = shuffle(
+      [a, a + b, a + b + d, a + 2 * b + d, a + 3 * b + d, a + 3 * b + 2 * d],
+      seed,
+    ).slice(0, 4 + Math.floor(stage / 4));
+    const order = vals.map((_, j) => j).sort((u, v) => vals[v] - vals[u]);
+    if (i === 0) {
+      const rank = 1 + (seed % (vals.length - 1));
+      return ask(
+        "Rankings",
+        `Who came ${ordinal[rank]} if the highest score wins?`,
+        deck[order[rank]],
+        "From highest to lowest: " +
+          order.map((j) => deck[j] + " " + vals[j]).join(", "),
+        chart(vals),
+        deck.slice(0, vals.length),
+      );
+    }
+    if (i === 1) {
+      const gap = Math.abs(vals[0] + vals[1] - vals[2] - vals[3]);
+      return ask(
+        "Team totals",
+        `Compare team ${x}${y} with team ${z}${deck[3]}. How many points separate their totals?`,
+        gap,
+        `The two totals are ${vals[0] + vals[1]} and ${vals[2] + vals[3]}. Subtract the smaller from the larger.`,
+        chart(vals),
+      );
+    }
+    if (i === 2) {
+      const names = shuffle(
+        ["Mia", "Ben", "Leo", "Sam", "Ava", "Max", "Kim", "Jo"],
+        seed,
+      ).slice(0, 4 + Math.floor(stage / 3));
+      const rank = (step + stage) % names.length;
+      const clues = names
+        .slice(1)
+        .map((name, j) =>
+          j % 2
+            ? name + " is just behind " + names[j] + "."
+            : names[j] + " is just ahead of " + name + ".",
+        );
+      return ask(
+        "Line order",
+        `Who is ${ordinal[rank]} from the ${hard ? "back" : "front"}?`,
+        names[hard ? names.length - 1 - rank : rank],
+        "Front to back: " + names.join(" → "),
+        '<div class="reading">' + shuffle(clues, seed).join(" ") + "</div>",
+        names,
+      );
+    }
+    if (i === 3) {
+      const factor = stage < 4 ? 2 : 3,
+        each = b + step;
+      return ask(
+        "Balances",
+        "How much does one " + y + " weigh?",
+        a,
+        `Each ${x} weighs ${each}. Subtract ${each} from ${a + each} to find ${y}.`,
+        tiles([
+          [...range(factor).map(() => x), "=", each * factor],
+          [x, "+", y, "=", each + a],
+        ]),
+      );
+    }
+    const total = vals.reduce((sum, v) => sum + v, 0),
+      missing = seed % vals.length;
+    return ask(
+      "Missing data",
+      `All the scores add up to ${total}. What score is missing?`,
+      vals[missing],
+      `The visible scores add to ${total - vals[missing]}. Subtract that from ${total}.`,
+      tiles([
+        deck.slice(0, vals.length),
+        vals.map((v, j) => (j === missing ? "?" : v)),
+      ]),
+    );
+  }
+  if (s === 2) {
+    const length = 4 + Math.floor(stage / 4),
+      set = deck.slice(0, length);
+    if (i === 0) {
+      const stride = 1 + (step % (length - 1)),
+        gap = hard ? seed % length : length - 1;
+      const rows = range(3 + Math.floor(stage / 4)).map((r) =>
+        range(length).map((j) => set[(j + r * stride) % length]),
+      );
+      const answer = rows.at(-1)[gap];
+      rows.at(-1)[gap] = "?";
+      return ask(
+        "Sliding patterns",
+        "Each row shifts by the same amount. Which piece is missing?",
+        answer,
+        `Move each symbol ${stride} places left. Wrap around at the edge.`,
+        tiles(rows),
+        set,
+      );
+    }
+    if (i === 1) {
+      const grid = range(length).map((j) => shuffle(set, seed + j * 37)),
+        row = seed % length,
+        col = (seed + 1) % length;
+      const answer = grid[row][col];
+      grid[row][col] = "?";
+      return ask(
+        "Missing symbol",
+        "Every row contains each symbol once. What is missing?",
+        answer,
+        "Cross off the symbols already in row " +
+          (row + 1) +
+          ". Only " +
+          answer +
+          " remains.",
+        tiles(grid),
+        set,
+      );
+    }
+    if (i === 2) {
+      const half = shuffle(set, seed + 1),
+        mirror = [...half].reverse(),
+        gap = seed % length;
+      const shift = stage >= 5 ? 1 + (step % (length - 1)) : 0;
+      mirror.push(...mirror.splice(0, shift));
+      const answer = mirror[gap];
+      mirror[gap] = "?";
+      return ask(
+        "Reflection",
+        "Read the first row backwards." +
+          (shift
+            ? " Then shift it left " + shift + " places, wrapping around."
+            : "") +
+          " Fill the gap.",
+        answer,
+        `Count ${((gap + shift) % length) + 1} from the right in the top row.`,
+        tiles([half, mirror]),
+        set,
+      );
+    }
+    if (i === 3) {
+      const grid = range(length).map((r) =>
+        range(length).map((j) => set[(j + r) % length]),
+      );
+      const row = seed % length,
+        col = (step + stage) % length,
+        answer = grid[row][col];
+      grid[row][col] = grid[row][(col + 1) % length];
+      return ask(
+        "Spot the change",
+        "Each row should have one of each symbol. Which symbol must you put back?",
+        answer,
+        `Row ${row + 1} repeats a symbol. It needs ${answer}.`,
+        tiles(grid),
+        set,
+      );
+    }
+    const size = length,
+      items = shuffle(
+        range(size * size).map((j) =>
+          j < stage + step + 2 ? x : set[1 + (j % (length - 1))],
+        ),
+        seed,
+      );
+    if (stage >= 6) {
+      const inside = items.filter(
+        (v, j) =>
+          j % size > 0 &&
+          j % size < size - 1 &&
+          j >= size &&
+          j < size * (size - 1),
+      );
+      return ask(
+        "Visual counting",
+        `How many ${x} are inside the grid if you ignore the outer border?`,
+        inside.filter((t) => t === x).length,
+        "Skip the first and last rows and columns. Count only these symbols: " +
+          inside.join(" "),
+        tiles(range(size).map((r) => items.slice(r * size, (r + 1) * size))),
+      );
+    }
+    return ask(
+      "Visual counting",
+      `How many ${x} are in the grid?`,
+      stage + step + 2,
+      "Count by row: " +
+        range(size)
+          .map(
+            (r) =>
+              items.slice(r * size, (r + 1) * size).filter((t) => t === x)
+                .length,
+          )
+          .join(" + "),
+      tiles(range(size).map((r) => items.slice(r * size, (r + 1) * size))),
+    );
+  }
+  if (s === 3) {
+    if (i < 2) {
+      const seq = [a],
+        steps = range(5).map((j) =>
+          i === 0 ? b + j * (stage < 5 ? 1 : 2) : j % 2 ? -d : b + d,
+        );
+      for (const jump of steps) seq.push(seq.at(-1) + jump);
+      const gap = hard ? 2 + (seed % 3) : 5,
+        answer = seq[gap];
+      seq[gap] = "?";
+      return ask(
+        "Changing steps",
+        i === 0
+          ? "The jumps grow by the same amount. Find the missing number."
+          : "Two different jumps repeat. Find the missing number.",
+        answer,
+        "The jumps are " +
+          steps.map((t) => (t > 0 ? "+" + t : t)).join(", ") +
+          ".",
+        tiles([seq]),
+      );
+    }
+    if (i === 2) {
+      const f = (t) => t * d + b;
+      return ask(
+        "Number machine",
+        "The robot multiplies, then adds a fixed number. What comes out last?",
+        f(a),
+        `Multiply by ${d}, then add ${b}. ${a} × ${d} + ${b} = ${f(a)}.`,
+        tiles([
+          [1, "→", f(1)],
+          [2, "→", f(2)],
+          [a, "→", "?"],
+        ]),
+      );
+    }
+    if (i === 3) {
+      const cycle = deck.slice(0, 3 + Math.floor(stage / 3)),
+        turn = a + b,
+        answer = cycle[(turn - 1) % cycle.length];
+      return ask(
+        "Repeating cycles",
+        `The row repeats forever. What is at position ${turn}? Count the first as 1.`,
+        answer,
+        `Each group has ${cycle.length} pieces. Position ${turn} matches piece ${1 + ((turn - 1) % cycle.length)}.`,
+        tiles([cycle, cycle]),
+        cycle.length === 3 ? [...cycle, deck[3]] : cycle,
+      );
+    }
+    const days = [
+        "Monday",
+        "Tuesday",
+        "Wednesday",
+        "Thursday",
+        "Friday",
+        "Saturday",
+        "Sunday",
+      ],
+      start = n % 7,
+      offset = hard ? -a : a;
+    return ask(
+      "Calendar clues",
+      `Today is ${days[start]}. What day ${hard ? "was it " + a + " days ago" : "will it be in " + a + " days"}?`,
+      days[(start + offset + 700) % 7],
+      `Each week has seven days. Move ${hard ? "back" : "forward"} ${a % 7} days after removing whole weeks.`,
+      "",
+      days,
+    );
+  }
+  if (s === 4) {
+    const bank = banks[(stage + i) % 5],
+      words = shuffle(bank, seed)
+        .slice(0, 4 + Math.floor(stage / 4))
+        .map((t) => t[0]);
+    if (i === 0) {
+      const sorted = [...words].sort(),
+        index = seed % words.length;
+      return ask(
+        "Dictionary order",
+        `Which word comes ${ordinal[index]} when you sort these words alphabetically?`,
+        sorted[index],
+        sorted.join(" → "),
+        '<div class="reading">' + words.join(" · ") + "</div>",
+        words,
+      );
+    }
+    if (i === 1) {
+      const word = bank[(n + stage) % 20][0],
+        j = (seed + stage) % (word.length - 1),
+        letters = word.split(""),
+        answer = letters.splice(j, 2, "__").join("");
+      return ask(
+        "Letter pairs",
+        "Which two letters complete the picture word?",
+        answer,
+        "The word is " +
+          word +
+          ". The missing pair starts at letter " +
+          (j + 1) +
+          ".",
+        tiles([[bank[(n + stage) % 20][1]], letters]),
+        [answer, ...["ar", "ea", "oo", "in", "le", "ou", "ai"]],
+      );
+    }
+    if (i === 2) {
+      const index = seed % words.length,
+        word = words[index],
+        mix = shuffle(word, seed);
+      if (mix.join("") === word) mix.push(mix.shift());
+      const indexFromEnd = 1 + (seed % Math.min(3, word.length));
+      if (stage >= 6)
+        return ask(
+          "Letter detective",
+          `Unscramble the picture word. Which letter is ${ordinal[indexFromEnd - 1]} from the end?`,
+          word.at(-indexFromEnd),
+          "The word is " + word + ". Count backwards from the last letter.",
+          tiles([[bank.find((entry) => entry[0] === word)[1]], mix]),
+          [...word, ..."abcdefghijklmnopqrstuvwxyz"],
+        );
+      return ask(
+        "Letter detective",
+        "Which word uses every letter exactly once?",
+        word,
+        "Rearrange the letters to spell " + word + ".",
+        tiles([mix]),
+        words,
+      );
+    }
+    if (i === 3) {
+      const one = allPairs[(n * 3) % allPairs.length],
+        two = allPairs[(n * 3 + 17 + Math.floor(n / 35)) % allPairs.length];
+      return ask(
+        "Word relationships",
+        `${one[0]} goes with ${one[1]}. What goes with ${two[0]} in the same way?`,
+        two[1],
+        `The words are opposites. The opposite of ${two[0]} is ${two[1]}.`,
+        "",
+        [two[1], two[0], ...words],
+      );
+    }
+    const letters = words.join(""),
+      vowels = letters.match(/[aeiou]/g).length;
+    return ask(
+      "Vowel hunt",
+      hard
+        ? "How many consonants are there in all? Count Y as a consonant."
+        : "Count all the vowels. Use A, E, I, O and U.",
+      hard ? letters.length - vowels : vowels,
+      `There are ${letters.length} letters and ${vowels} vowels. The other ${letters.length - vowels} are consonants.`,
+      '<div class="reading">' + words.join(" · ") + "</div>",
+    );
+  }
+  const width = 4 + Number(stage >= 5),
+    grid = range(width).map((j) => deck.slice(j * width, j * width + width));
+  const row = seed % width,
+    col = (step + stage) % width,
+    answer = grid[row][col];
+  if (i === 0) {
+    const start = seed % 4,
+      turns = range(
+        2 + Math.floor(stage / 2) + Number(hard) + Number(stage >= 7),
+      ).map((j) => shuffle([1, -1, 2], seed + 113 * j)[0]);
+    let facing = start;
+    const trace = turns.map(
+      (t) => directionIcons[(facing = (facing + t + 4) % 4)],
+    );
+    return ask(
+      "Turns",
+      "Start facing " +
+        directionIcons[start] +
+        ". Turn " +
+        turns
+          .map((t) => (t === 1 ? "right" : t === 2 ? "around" : "left"))
+          .join(", then ") +
+        ". Which way do you face?",
+      directionIcons[facing],
+      "After each turn: " + trace.join("  "),
+      tiles([[directionIcons[start]]]),
+      directionIcons,
+    );
+  }
+  if (i === 1)
+    return ask(
+      "Mirror map",
+      `Flip the grid left to right. What is now in row ${row + 1}, column ${width - col}? Count from the top left.`,
+      answer,
+      `Row ${row + 1} stays the same. Look in the original column ${col + 1}.`,
+      tiles(grid),
+      deck,
+    );
+  if (i === 2)
+    return ask(
+      "Quarter turn",
+      `Turn the whole grid a quarter turn clockwise. What is now in row ${col + 1}, column ${width - row}? Count from the top left.`,
+      answer,
+      `The original row ${row + 1}, column ${col + 1} moves to this square.`,
+      tiles(grid),
+      deck,
+    );
+  if (i === 3) {
+    const coords = range(2 + Math.floor(stage / 3) + Number(hard)).map((j) => [
+      (row + j + 1) % width,
+      (col + 2 * j + 1) % width,
+    ]);
+    coords.push([row, col]);
+    const route = coords
+      .slice(1)
+      .map(([r, c], j) => {
+        const dy = r - coords[j][0],
+          dx = c - coords[j][1];
+        return [
+          dy ? (dy > 0 ? "↓" : "↑") + Math.abs(dy) : "",
+          dx ? (dx > 0 ? "→" : "←") + Math.abs(dx) : "",
+        ]
+          .filter(Boolean)
+          .join(" ");
+      })
+      .join(" · ");
+    return ask(
+      "Route finder",
+      "Start at " +
+        grid[coords[0][0]][coords[0][1]] +
+        ". Follow each arrow by the number of squares shown. Where do you end?",
+      answer,
+      "Each stop: " + coords.map(([r, c]) => grid[r][c]).join(" → "),
+      tiles(grid) + '<div class="reading">' + route + "</div>",
+      deck,
+    );
+  }
+  const heights = range(3 + Number(stage >= 5)).map((_, j) =>
+    shuffle(
+      range(3 + stage + Math.floor(step / 3)).map((k) => k + 1),
+      seed + j * 59,
+    ).slice(0, 3),
+  );
+  const sum = heights.flat().reduce((m, t) => m + t, 0);
+  return ask(
+    "Cube towers",
+    "Each tile shows the number of cubes in a tower. How many cubes are there altogether?",
+    sum,
+    "Add the row totals: " +
+      heights.map((line) => line.reduce((m, t) => m + t, 0)).join(" + "),
+    tiles(heights),
+  );
 }

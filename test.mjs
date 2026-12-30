@@ -189,3 +189,62 @@ for (let r = 0; r < 100; r++)
     cards.add(JSON.stringify(q));
   }
 assert.equal(cards.size, 500);
+vm.runInNewContext(
+  "this.sheets={sheetId,sheetSubject,sheetNumber,done,ids}",
+  app,
+);
+const { sheetId, sheetSubject, sheetNumber, done, ids } = app.sheets;
+assert.equal(new Set(ids).size, 600);
+for (const id of idsSeen) assert.equal(sheetSubject(id), -1);
+for (let s = 0; s < 6; s++) {
+  assert.equal(done(s), 10);
+  app.list(s);
+  assert.match(
+    vm.runInNewContext("main.innerHTML", app),
+    /Continue · Sheet 11/,
+  );
+  app.review(sheetId(s, 9));
+  assert.ok(
+    vm
+      .runInNewContext("main.innerHTML", app)
+      .includes("play(" + sheetId(s, 10) + ')">Sheet 11'),
+  );
+  for (let n = 0; n < 100; n++) {
+    const id = sheetId(s, n);
+    assert.ok(!idsSeen.has(id) && ids.includes(id));
+    assert.equal(sheetSubject(String(id)), s);
+    assert.equal(sheetNumber(id), n);
+    if (n % 10 === 0) app.list(s, n / 10);
+    for (let i = 0; i < 5; i++) {
+      const q = app.question(s, n, i);
+      const msg = JSON.stringify([s, n, i, q]);
+      assert.ok(q.prompt && q.hint && !msg.includes("undefined"), msg);
+      assert.equal(q.options.length, 4, msg);
+      assert.equal(new Set(q.options).size, 4, msg);
+      assert.ok(q.options.includes(q.answer), msg);
+    }
+    if ([10, 49, 99].includes(n)) {
+      app.play(id);
+      for (let i = 0; i < 5; i++) {
+        const q = app.question(s, n, i);
+        app.pick(id, q.options.indexOf(q.answer));
+        if (i === 2) {
+          app = load();
+          app.play(id);
+        }
+        app.advance(id);
+      }
+      assert.equal(
+        JSON.parse(localStorage.thinktrail).players[0].scores[id],
+        5,
+      );
+      assert.match(
+        vm.runInNewContext("main.innerHTML", app),
+        new RegExp("Sheet " + (n + 1) + "</small>"),
+      );
+    }
+  }
+}
+console.log(
+  "600 sheets validated, including English ID isolation, navigation, resume and results",
+);
