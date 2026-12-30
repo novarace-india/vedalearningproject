@@ -726,3 +726,13 @@ main :is(button, input):focus-visible {
 .quiz :is(button, input) {
   scroll-margin-block: 16px;
 }
+.stage {
+  background: #eef4ff;
+  color: #325688;
+  padding: 10px;
+  border-radius: 12px;
+  font-size: 16px;
+}
+.quiz .sticker {
+  overflow-wrap: anywhere;
+}

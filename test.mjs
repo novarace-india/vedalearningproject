@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import vm from "node:vm";
 import assert from "node:assert/strict";
-const source = ["questions.js", "english.js", "app.js"]
+const source = ["questions.js", "english.js", "levels.js", "app.js"]
   .map((f) => readFileSync(f, "utf8"))
   .join("\n");
 const localStorage = {};
@@ -129,3 +129,63 @@ assert.equal(app.stars(), 575);
 console.log(
   "English Island passed 60 rounds, resume, answers, word grids and review",
 );
+vm.runInNewContext("this.idsEN={enGame,enRound,enId}", app);
+const { enGame, enRound, enId } = app.idsEN;
+const idsSeen = new Set();
+for (let g = 0; g < 12; g++) {
+  for (let r = 0; r < 100; r++) {
+    const id = enId(g, r);
+    assert.equal(enGame(id), g);
+    assert.equal(enRound(id), r);
+    assert.ok(!idsSeen.has(id));
+    idsSeen.add(id);
+    if (r % 10 === 0) app.game(g, r / 10);
+    for (let i = 0; i < 5; i++) {
+      const q = app.englishQuestion(g, r, i);
+      const msg = [g, r, i, q.prompt, q.answer].join(" | ");
+      assert.ok(
+        q.answer &&
+          q.answer.length <= 160 &&
+          q.prompt &&
+          !JSON.stringify(q).includes("undefined"),
+        msg,
+      );
+      if (q.options) {
+        assert.ok(q.options.includes(q.answer), msg);
+        assert.equal(new Set(q.options).size, q.options.length, msg);
+      }
+      if (q.letters)
+        assert.equal(q.path.map((k) => q.letters[k]).join(""), q.answer);
+    }
+    if ([5, 49, 99].includes(r)) {
+      app.roundEN(id);
+      for (let i = 0; i < 5; i++) {
+        app.submitEN(app.englishQuestion(g, r, i).answer);
+        app.nextEN();
+      }
+      app = load();
+      app.reportEN(id);
+      assert.equal(
+        JSON.parse(localStorage.thinktrail).players[0].scores[id],
+        g === 10 ? 0 : 5,
+      );
+    }
+  }
+}
+console.log(
+  "All 1,200 English rounds checked, including saved reviews across levels",
+);
+app.game(0);
+assert.match(vm.runInNewContext("main.innerHTML", app), /Continue · Round 7/);
+app.reportEN(64);
+assert.match(
+  vm.runInNewContext("main.innerHTML", app),
+  /roundEN\(120\)">Round 6/,
+);
+const cards = new Set();
+for (let r = 0; r < 100; r++)
+  for (let i = 0; i < 5; i++) {
+    const q = app.englishQuestion(0, r, i);
+    cards.add(JSON.stringify(q));
+  }
+assert.equal(cards.size, 500);

@@ -113,6 +113,7 @@ const shuffle = (arr, seed) => {
 };
 const namesEN = ["Ben", "Lucy", "Sam", "Anna", "Tom"];
 function englishQuestion(g, r, i) {
+  if (r >= 5) return advanced(g, r, i);
   if (g === 11)
     return englishQuestion(
       [
@@ -375,38 +376,54 @@ function englishQuestion(g, r, i) {
     audio: prompt,
   };
 }
-const enId = (g, r) => 60 + 5 * g + r;
-const enDone = (g) =>
-  range(5).filter((r) => state.scores[enId(g, r)] !== undefined).length;
 const englishDoor = () =>
-  `<button class="island door" onclick="island()"><span class="parrot">🦜</span><span>English Island<small>Pre A1 Starters · 12 games</small></span><b>Explore →</b></button>`;
+  `<button class="island door" onclick="island()"><span class="parrot">🦜</span><span>English Island<small>12 games · 100 rounds each</small></span><b>Explore →</b></button>`;
 function island() {
   page = 5;
   render(
-    `<button onclick="go(0)">← Home</button><div class="island"><span class="parrot">🦜</span><div><h1>English Island</h1>Pre A1 Starters practice · ${islandGames.reduce((a, _, g) => a + enDone(g), 0)} / 60 rounds</div></div><section class="grid">${islandGames
+    `<button onclick="go(0)">← Home</button><div class="island"><span class="parrot">🦜</span><div><h1>English Island</h1>Starters and beyond · ${islandGames.reduce((a, _, g) => a + enDone(g), 0)} / 1,200 rounds</div></div><section class="grid">${islandGames
       .map(([e, title, desc], g) => {
         const [, , c, bg] = subjects[g % 6];
-        return `<button class="card" style="--c:${c};--bg:${bg}" onclick="game(${g})"><div class="row"><span class="icon">${e}</span><small>${enDone(g)} / 5 rounds</small></div><h3>${title}</h3><small>${desc}</small>${track(enDone(g) * 20)}</button>`;
+        return `<button class="card" style="--c:${c};--bg:${bg}" onclick="game(${g})"><div class="row"><span class="icon">${e}</span><small>${enDone(g)} / 100 rounds</small></div><h3>${title}</h3><small>${desc}</small>${track(enDone(g))}</button>`;
       })
       .join(
         "",
       )}</section><p>Independent practice inspired by Cambridge English. Talk time is for speaking aloud with a helper. No voice is recorded.</p>`,
   );
 }
-function game(g) {
-  render(
-    `<button onclick="island()">← English Island</button><div class="panel"><span class="parrot">${islandGames[g][0]}</span><h2>${islandGames[g][1]}</h2><p>${g === 10 ? "Speak aloud. Tick each turn you try. No stars or voice scoring." : "Five questions per round. Earn one star per correct answer."}</p>${range(
-      5,
-    )
-      .map((r) => {
-        const id = enId(g, r);
-        return `<div class="row"><button class="row" style="flex:1" onclick="roundEN(${id})">Round ${r + 1}<small>${state.runs[id] ? "Continue" : id in state.scores ? (g === 10 ? "Done ✓" : state.scores[id] + "/5 ⭐") : "Start →"}</small></button>${state.reports[id] ? `<button class="on" onclick="reportEN(${id})">Review</button>` : ""}</div>`;
-      })
-      .join("")}</div>`,
-  );
+function game(g, block) {
+  const rounds = range(100);
+  const next =
+    rounds.find((r) => state.runs[enId(g, r)]) ??
+    rounds.find((r) => !(enId(g, r) in state.scores));
+  block ??= Math.floor((next ?? 99) / 10);
+  const start = block * 10;
+  render(`<button onclick="island()">← English Island</button><div class="panel"><span class="parrot">${islandGames[g][0]}</span><h2>${islandGames[g][1]}</h2>
+ <p>${enDone(g)} / 100 rounds complete${g === 10 ? " · Speak aloud with a helper. No stars." : ""}</p>${track(enDone(g))}
+ ${next === undefined ? "<h3>🏆 All 100 rounds complete!</h3>" : `<button class="primary" onclick="roundEN(${enId(g, next)})">${state.runs[enId(g, next)] ? "Resume" : next ? "Continue" : "Start"} · Round ${next + 1} →</button>`}
+ <div class="row"><strong>Choose a round</strong><select aria-label="Round group" onchange="game(${g},Number(this.value))">${range(
+   10,
+ )
+   .map(
+     (j) =>
+       `<option value="${j}" ${block === j ? "selected" : ""}>${10 * j + 1} – ${10 * j + 10}</option>`,
+   )
+   .join("")}</select></div>
+ ${rounds
+   .slice(start, start + 10)
+   .map((r) => {
+     const id = enId(g, r);
+     const heading =
+       g === 0
+         ? pictureBands[Math.floor(r / 5)]
+         : ["Warm-up", "Explorer", "Builder", "Challenger", "Expert"][
+             Math.floor(r / 20)
+           ];
+     return `${r % 5 === 0 ? '<h3 class="stage">' + heading + " · " + (r + 1) + "–" + (r + 5) + "</h3>" : ""}<div class="row"><button class="row ${next === r ? "on" : ""}" style="flex:1" onclick="roundEN(${id})">Round ${r + 1}<small>${state.runs[id] ? "Continue" : id in state.scores ? (g === 10 ? "Done ✓" : state.scores[id] + "/5 ⭐") : "Start →"}</small></button>${state.reports[id] ? `<button class="on" onclick="reportEN(${id})">Review</button>` : ""}</div>`;
+   })
+   .join("")}</div>`);
 }
-const lookupEN = (id, i) =>
-  englishQuestion(Math.floor((id - 60) / 5), id % 5, i);
+const lookupEN = (id, i) => englishQuestion(enGame(id), enRound(id), i);
 const escapeEN = (v) =>
   String(v)
     .replaceAll("&", "&amp;")
@@ -414,7 +431,9 @@ const escapeEN = (v) =>
     .replaceAll(">", "&gt;");
 const rightEN = (q, v) =>
   q.talk ||
-  (q.copy ? v === q.answer : v.toLowerCase() === q.answer.toLowerCase());
+  (q.copy || q.strict
+    ? v.replace(/[“”]/g, '"') === q.answer
+    : v.toLowerCase() === q.answer.toLowerCase());
 let currentEN, firstCell;
 function speakEN() {
   const line = currentEN.q.audio;
@@ -476,7 +495,7 @@ function raceEN(input) {
     "<mark>" + text.slice(0, n) + "</mark>" + text.slice(n);
 }
 function roundEN(id) {
-  const g = Math.floor((id - 60) / 5),
+  const g = enGame(id),
     r = (state.runs[id] ??= { answers: [], ms: 0, i: 0, score: 0 });
   activeRun = r;
   firstCell = null;
@@ -492,9 +511,9 @@ function roundEN(id) {
         ? `<button class="primary" onclick="submitEN('Practised')">I tried it! ✓</button>`
         : q.options
           ? `<div class="answers">${q.options.map((o, j) => `<button onclick="submitEN(currentEN.q.options[${j}])">${o}</button>`).join("")}</div>`
-          : `<form autocomplete="off" onsubmit="event.preventDefault();submitEN(this.entry.value)">${q.copy ? `<div id="copy">${q.answer}</div><div class="race"><span id="runner">🐢</span>🏁</div>` : ""}<input name="entry" aria-label="Your answer" required maxlength="65" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="Type here…" ${q.copy ? 'oninput="raceEN(this)"' : ""}><button class="primary">Check →</button></form>`;
+          : `<form autocomplete="off" onsubmit="event.preventDefault();submitEN(this.entry.value)">${q.copy ? `<div id="copy">${q.answer}</div><div class="race"><span id="runner">🐢</span>🏁</div>` : ""}<input name="entry" aria-label="Your answer" required maxlength="160" autocorrect="off" autocapitalize="${q.strict ? "sentences" : "off"}" spellcheck="false" placeholder="Type here…" ${q.copy ? 'oninput="raceEN(this)"' : ""}><button class="primary">Check →</button></form>`;
   render(
-    `<button onclick="game(${g})">← ${islandGames[g][1]}</button><div class="panel quiz"><div class="row">Round ${(id % 5) + 1} · ${r.i + 1}/5<span class="clock">⏱ <span id="timer">${time(r.ms)}</span></span></div>${track((r.i + Number(answered)) * 20)}<h2>${q.prompt}</h2>${q.audio ? `<button class="on center" onclick="speakEN()">🔊 Listen</button><details id="transcript"><summary>Read aloud with a helper</summary>${q.audio}</details>` : ""}${q.art}${controls}${answered ? `<div class="feedback"><h3>${q.talk ? "💬 Example" : rightEN(q, v) ? "⭐ Brilliant!" : "You tried “" + escapeEN(v) + "”"} · ${q.answer}</h3>${q.hint}</div><button class="primary" onclick="nextEN()">${r.i === 4 ? "See results" : "Next"} →</button>` : ""}</div>`,
+    `<button onclick="game(${g},${Math.floor(enRound(id) / 10)})">← ${islandGames[g][1]}</button><div class="panel quiz"><div class="row">Round ${enRound(id) + 1} · ${r.i + 1}/5<span class="clock">⏱ <span id="timer">${time(r.ms)}</span></span></div>${track((r.i + Number(answered)) * 20)}<h2>${q.prompt}</h2>${q.strict ? "<p>Check capitals and punctuation.</p>" : ""}${q.audio ? `<button class="on center" onclick="speakEN()">🔊 Listen</button><details id="transcript"><summary>Read aloud with a helper</summary>${q.audio}</details>` : ""}${q.art}${controls}${answered ? `<div class="feedback"><h3>${q.talk ? "💬 Example" : rightEN(q, v) ? "⭐ Brilliant!" : "You tried “" + escapeEN(v) + "”"} · ${q.answer}</h3>${q.hint}</div><button class="primary" onclick="nextEN()">${r.i === 4 ? "See results" : "Next"} →</button>` : ""}</div>`,
   );
   if (!answered) startClock(r);
   save();
@@ -521,7 +540,7 @@ function nextEN() {
   reportEN(id);
 }
 function reportEN(id) {
-  const g = Math.floor((id - 60) / 5),
+  const g = enGame(id),
     r = state.reports[id];
   const rows = r.answers
     .map((v, i) => {
@@ -530,6 +549,6 @@ function reportEN(id) {
     })
     .sort((a, b) => Number(a.ok) - Number(b.ok));
   render(
-    `<div class="panel"><div class="cheer big">🏝️</div><h2>${g === 10 ? "Five speaking turns!" : r.score + " / 5 correct · " + r.score * 20 + "%"}</h2><p>${islandGames[g][1]} · Round ${(id % 5) + 1} · ${time(r.ms)}</p><div class="actions"><button class="on" onclick="roundEN(${id})">Try again</button><button onclick="game(${g})">All rounds</button><button onclick="island()">English Island</button></div>${rows.map(({ q, v, i, ok }) => `<details ${ok ? "" : 'open class="miss"'}><summary>Q${i + 1} · ${q.topic} · ${q.talk ? "Example" : ok ? "✓" : "Review"}</summary><h3>${q.prompt}</h3>${q.art}${q.letters ? huntEN(q, true) : ""}<p>${q.talk ? "Example" : escapeEN(v) + " →"} <b>${q.answer}</b></p>${q.hint}</details>`).join("")}</div>`,
+    `<div class="panel"><div class="cheer big">🏝️</div><h2>${g === 10 ? "Five speaking turns!" : r.score + " / 5 correct · " + r.score * 20 + "%"}</h2><p>${islandGames[g][1]} · Round ${enRound(id) + 1} · ${time(r.ms)}</p><div class="actions">${enRound(id) < 99 ? `<button class="on" onclick="roundEN(${enId(g, enRound(id) + 1)})">Round ${enRound(id) + 2} →</button>` : ""}<button class="on" onclick="roundEN(${id})">Try again</button><button onclick="game(${g},${Math.floor(enRound(id) / 10)})">All rounds</button><button onclick="island()">English Island</button></div>${rows.map(({ q, v, i, ok }) => `<details ${ok ? "" : 'open class="miss"'}><summary>Q${i + 1} · ${q.topic} · ${q.talk ? "Example" : ok ? "✓" : "Review"}</summary><h3>${q.prompt}</h3>${q.art}${q.letters ? huntEN(q, true) : ""}<p>${q.talk ? "Example" : escapeEN(v) + " →"} <b>${q.answer}</b></p>${q.hint}</details>`).join("")}</div>`,
   );
 }

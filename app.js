@@ -99,7 +99,7 @@ function go(p) {
   }
   if (p === 1)
     render(
-      `<div class="panel"><h1>My progress</h1><p>${scores().length} of 120 rounds complete · ${stars()} of 575 stars</p>${englishDoor()}${subjects.map(([t, e], s) => `<button class="row" style="width:100%" onclick="list(${s})">${e} ${t} <span>${done(s)}/10 ›</span></button>${track(done(s) * 10)}`).join("")}</div>`,
+      `<div class="panel"><h1>My progress</h1><p>${scores().length} of 1,260 rounds complete · ${stars()} of 5,800 stars</p>${englishDoor()}${subjects.map(([t, e], s) => `<button class="row" style="width:100%" onclick="list(${s})">${e} ${t} <span>${done(s)}/10 ›</span></button>${track(done(s) * 10)}`).join("")}</div>`,
     );
   if (p === 2)
     render(
